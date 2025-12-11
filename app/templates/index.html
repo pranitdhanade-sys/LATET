@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>LATET Jarvis AI</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<!-- GSAP Animation -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+<style>
+    body {
+        margin:0; padding:0;
+        font-family: 'Arial', sans-serif;
+        background: radial-gradient(circle at center, #0f2027, #203a43, #2c5364);
+        color: #fff;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        min-height: 100vh;
+        overflow-x: hidden;
+    }
+
+    h1 {
+        margin-top: 2rem;
+        font-size: 2.5rem;
+        text-align: center;
+        letter-spacing: 2px;
+        text-shadow: 0 0 10px #00fffa, 0 0 20px #00fffa;
+    }
+
+    #chat-container {
+        margin-top: 2rem;
+        width: 90%;
+        max-width: 600px;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .message {
+        padding: 1rem 1.5rem;
+        border-radius: 30px;
+        max-width: 70%;
+        word-wrap: break-word;
+        opacity: 0;
+    }
+
+    .user {
+        background: rgba(0, 255, 255, 0.2);
+        align-self: flex-end;
+        color: #00fff0;
+        font-weight: bold;
+        text-shadow: 0 0 5px #00fff0;
+    }
+
+    .bot {
+        background: rgba(255, 255, 255, 0.1);
+        align-self: flex-start;
+        text-shadow: 0 0 5px #fff;
+    }
+
+    /* Mic button */
+    #mic-btn {
+        margin-top: 3rem;
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        border: none;
+        background: radial-gradient(circle, #ff416c, #ff4b2b);
+        cursor: pointer;
+        outline: none;
+        box-shadow: 0 0 20px #ff4b2b, 0 0 40px #ff416c;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    #mic-btn:hover {
+        transform: scale(1.1);
+        box-shadow: 0 0 30px #ff4b2b, 0 0 60px #ff416c;
+    }
+
+    #mic-icon {
+        font-size: 2rem;
+        color: white;
+        animation: pulse 1s infinite;
+    }
+
+    @keyframes pulse {
+        0% { transform: scale(1); opacity: 1; }
+        50% { transform: scale(1.2); opacity: 0.7; }
+        100% { transform: scale(1); opacity: 1; }
+    }
+</style>
+</head>
+<body>
+<h1>LATET AI</h1>
+
+<div id="chat-container"></div>
+
+<button id="mic-btn">
+    <span id="mic-icon">🎤</span>
+</button>
+
+<script>
+const chatContainer = document.getElementById("chat-container");
+const micBtn = document.getElementById("mic-btn");
+
+// GSAP entrance animation
+gsap.from("h1", {duration: 1, y: -100, opacity:0});
+gsap.from("#mic-btn", {duration: 1, scale:0, opacity:0, delay: 0.5});
+gsap.from("#chat-container", {duration: 1, y:50, opacity:0, delay:0.7});
+
+// Add message bubble
+function addMessage(text, sender){
+    const msg = document.createElement("div");
+    msg.classList.add("message", sender);
+    msg.textContent = text;
+    chatContainer.appendChild(msg);
+    gsap.to(msg, {duration:0.5, opacity:1, y:-10});
+    chatContainer.scrollTop = chatContainer.scrollHeight;
+}
+
+// Voice recognition setup
+let recognition;
+if('webkitSpeechRecognition' in window){
+    recognition = new webkitSpeechRecognition();
+    recognition.lang = 'en-US';
+    recognition.continuous = false;
+    recognition.interimResults = false;
+
+    recognition.onstart = () => micBtn.style.transform = "scale(1.3)";
+    recognition.onend = () => micBtn.style.transform = "scale(1)";
+    recognition.onresult = async (event) => {
+        const transcript = event.results[0][0].transcript;
+        addMessage(transcript, "user");
+
+        // Send to Flask backend
+        try{
+            const response = await fetch("/ask", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({question: transcript})
+            });
+            const data = await response.json();
+            addMessage(data.answer, "bot");
+
+            // Text-to-Speech
+            const utter = new SpeechSynthesisUtterance(data.answer);
+            utter.lang = 'en-US';
+            speechSynthesis.speak(utter);
+
+        } catch(e){
+            addMessage("Error connecting to server", "bot");
+        }
+    }
+}else{
+    alert("Your browser does not support voice recognition.");
+}
+
+micBtn.addEventListener("click", () => {
+    if(recognition) recognition.start();
+});
+</script>
+</body>
+</html>
